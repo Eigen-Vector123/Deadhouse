@@ -86,10 +86,9 @@ const gmat=c=>gmats[c]||(gmats[c]=new THREE.MeshBasicMaterial({color:c,fog:false
 function addLight(l){lights.push(l);scene.add(l);return l}
 function box(w,h,d,c,x,y,z,p=scene){const m=new THREE.Mesh(geo(w,h,d),mat(c));m.position.set(x,y,z);p.add(m);return m}
 
-// Dim ambient/room lights so the flashlight beam is needed to see clearly
 addLight(new THREE.HemisphereLight(0x52607a,0x1d1712,.22));
 const lamp=addLight(new THREE.PointLight(0x667799,.18,7));
-const torch=new THREE.SpotLight(0xfff4d6,7.5,46,.66,.52,1.1);
+const torch=new THREE.SpotLight(0xfff4d6,3.8,32,.56,.6,1.15);
 const boom=new THREE.PointLight(0xffaa33,0,10);cam.add(boom);boom.position.set(.2,-.1,-1);lights.push(boom);
 
 const B=[],FX=[];
@@ -154,30 +153,59 @@ part(.1,.045,.46,0x222428,0,-.04,.01);part(.098,.24,.125,0x1c1a18,0,-.17,.15,gun
 part(.075,.22,.09,0x55585e,0,-.19,.155,mag).rotation.x=.25;
 const flash=box(.14,.14,.14,0xffdd55,0,0,-.38,gun);flash.material=gmat(0xffdd55);
 gun.position.set(.28,-.25,-.6);cam.add(gun);
-gun.add(torch);torch.position.set(0,-.07,-.32);cam.add(torch.target);torch.target.position.set(0,-.05,-11);part(.07,.07,.2,0x222222,0,-.085,-.16);
+gun.add(torch);torch.position.set(0,-.07,-.32);cam.add(torch.target);torch.target.position.set(0,-.05,-10);part(.07,.07,.2,0x222222,0,-.085,-.16);
 
-// Opponent rig with clearly visible weapon + muzzle flash + spotlight
+// Detailed opponent rig with limbs, gear, weapon, and walk animation pivots
 const remoteMesh=new THREE.Group();
-box(.68,.78,.38,0x4a78b8,0,1.12,0,remoteMesh);
-box(.44,.44,.44,0xd8b498,0,1.76,0,remoteMesh);
-for(const s of[-1,1])box(.24,.72,.28,0x273142,s*.19,.36,0,remoteMesh);
-box(.22,.22,.66,0xd8b498,-.34,1.35,.26,remoteMesh);
+const remoteBody=new THREE.Group();
+box(.72,.78,.4,0x4a78b8,0,1.14,0,remoteBody);
+box(.76,.34,.44,0x344256,0,1.34,0,remoteBody);
+box(.46,.1,.46,0x241c16,0,.78,0,remoteBody);
+const headPivot=new THREE.Group();headPivot.position.set(0,1.76,0);
+box(.44,.44,.44,0xd8b498,0,0,0,headPivot);
+box(.47,.16,.47,0x2a241e,0,.16,0,headPivot);
+remoteBody.add(headPivot);
+
+const leftLeg=new THREE.Group();leftLeg.position.set(-.19,.74,0);
+box(.24,.74,.28,0x273142,0,-.37,0,leftLeg);
+box(.25,.14,.36,0x1a1715,0,-.68,.04,leftLeg);
+remoteBody.add(leftLeg);
+
+const rightLeg=new THREE.Group();rightLeg.position.set(.19,.74,0);
+box(.24,.74,.28,0x273142,0,-.37,0,rightLeg);
+box(.25,.14,.36,0x1a1715,0,-.68,.04,rightLeg);
+remoteBody.add(rightLeg);
+
+const leftArm=new THREE.Group();leftArm.position.set(-.45,1.42,0);
+box(.2,.52,.22,0x4a78b8,0,-.2,.18,leftArm);
+box(.18,.18,.22,0xd8b498,0,-.42,.34,leftArm);
+remoteBody.add(leftArm);
+
+const rightArm=new THREE.Group();rightArm.position.set(.42,1.42,0);
+box(.2,.5,.22,0x4a78b8,0,-.18,.22,rightArm);
+box(.18,.18,.22,0xd8b498,0,-.36,.42,rightArm);
+
 const remoteGun=new THREE.Group();
-const rgSlide=new THREE.Mesh(geo(.13,.11,.66),metal(0x4a4f59,110));rgSlide.position.set(0,.03,0);remoteGun.add(rgSlide);
-const rgFrame=new THREE.Mesh(geo(.12,.06,.58),metal(0x23272e,80));rgFrame.position.set(0,-.04,.02);remoteGun.add(rgFrame);
-const rgBarrel=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,.14,10),metal(0x8e95a0,130));rgBarrel.rotation.x=1.571;rgBarrel.position.set(0,.03,.38);remoteGun.add(rgBarrel);
-const rgGrip=new THREE.Mesh(geo(.11,.26,.14),metal(0x282420,25));rgGrip.position.set(0,-.17,-.16);rgGrip.rotation.x=-.25;remoteGun.add(rgGrip);
-const remoteFlash=new THREE.Mesh(geo(.18,.18,.18),gmat(0xffdd55));remoteFlash.position.set(0,.03,.48);remoteFlash.visible=false;remoteGun.add(remoteFlash);
-remoteGun.position.set(.34,1.35,.46);
-remoteMesh.add(remoteGun);
+const rgSlide=new THREE.Mesh(geo(.13,.11,.72),metal(0x4c525e,115));rgSlide.position.set(0,.03,.04);remoteGun.add(rgSlide);
+const rgFrame=new THREE.Mesh(geo(.12,.06,.64),metal(0x23272e,85));rgFrame.position.set(0,-.04,.04);remoteGun.add(rgFrame);
+const rgBarrel=new THREE.Mesh(new THREE.CylinderGeometry(.034,.034,.16,10),metal(0x9aa2ae,135));rgBarrel.rotation.x=1.571;rgBarrel.position.set(0,.03,.44);remoteGun.add(rgBarrel);
+const rgGrip=new THREE.Mesh(geo(.11,.26,.14),metal(0x282420,25));rgGrip.position.set(0,-.17,-.14);rgGrip.rotation.x=-.25;remoteGun.add(rgGrip);
+const rgMag=new THREE.Mesh(geo(.08,.24,.1),metal(0x5b616b,70));rgMag.position.set(0,-.18,.12);rgMag.rotation.x=.22;remoteGun.add(rgMag);
+const rgLight=new THREE.Mesh(geo(.07,.07,.18),metal(0x1f2329,90));rgLight.position.set(0,-.08,.25);remoteGun.add(rgLight);
+const remoteFlash=new THREE.Mesh(geo(.2,.2,.2),gmat(0xffdd55));remoteFlash.position.set(0,.03,.56);remoteFlash.visible=false;remoteGun.add(remoteFlash);
+remoteGun.position.set(-.04,-.34,.52);
+rightArm.add(remoteGun);
+remoteBody.add(rightArm);
+remoteMesh.add(remoteBody);
+
 const remoteBar=new THREE.Sprite(new THREE.SpriteMaterial({color:0x4ce068}));remoteBar.position.y=2.35;remoteMesh.add(remoteBar);
 scene.add(remoteMesh);
 
 const world=new THREE.Scene();world.add(scene,cam);scene.scale.set(.8,1,.8);world.fog=scene.fog;world.background=scene.background;
 
 let isHost=true,peer=null,conn=null,roundNum=1,wins={me:0,them:0},roundOver=false;
-let P={x:4,z:4,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0};
-let RState={x:48,z:48,hp:100,yaw:0,pitch:0,off:false,duck:false,floor:0,flash:0};
+let P={x:4,z:4,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0,stepT:0};
+let RState={x:48,z:48,hp:100,yaw:0,pitch:0,off:false,duck:false,floor:0,flash:0,moving:false,walkPhase:0};
 let K={},on=false,paused=false,last=0,yaw=-2.4,pitch=0,firing=false,mv={x:0,y:0},arrowJoy={x:0,y:0},ac,hitT=0,syncT=0;
 
 function syncArrowJoystick(){
@@ -191,7 +219,9 @@ function syncArrowJoystick(){
 }
 
 function hitFlash(){hitT=.12;$("cross").classList.add("hit")}
-function beep(f,d,v=.08){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type="sawtooth";o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(30,ac.currentTime+d);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function beep(f,d,v=.08,type="sawtooth"){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(30,ac.currentTime+d);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function footstepSound(){if(!ac)return;beep(95+Math.random()*25,.055,.07,"triangle")}
+function doorSound(opening){if(!ac)return;beep(opening?125:175,.16,.14,"sawtooth");setTimeout(()=>beep(opening?210:110,.12,.1,"triangle"),95)}
 function move(o,dx,dz,r){const ox=o.x,oz=o.z,h0=H(ox,oz);if(!wall(o.x+dx+Math.sign(dx)*r,o.z-r)&&!wall(o.x+dx+Math.sign(dx)*r,o.z+r))o.x+=dx;if(!wall(o.x-r,o.z+dz+Math.sign(dz)*r)&&!wall(o.x+r,o.z+dz+Math.sign(dz)*r))o.z+=dz;if(Math.abs(H(o.x,o.z)-h0)>.8){o.x=ox;o.z=oz}}
 function reload(){if(!P.rl&&P.ammo<12){P.rl=1.5;beep(300,.06);setTimeout(()=>beep(220,.08),700);setTimeout(()=>beep(520,.06,.15),1150)}}
 function setFloor(nf){floor=nf;M.splice(0,N,...(floor?upper:down));buildRoof()}
@@ -202,9 +232,9 @@ function startDuelRound(nextRound=false){
  setFloor(0);
  doors.forEach(d=>d.open=false);
  [...B,...FX].forEach(o=>scene.remove(o.m));B.length=FX.length=0;
- P={x:isHost?4:48,z:isHost?4:48,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0};
+ P={x:isHost?4:48,z:isHost?4:48,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0,stepT:0};
  yaw=isHost?-2.4:0.75;pitch=0;
- RState={x:isHost?48:4,z:isHost?48:4,hp:100,yaw:0,pitch:0,off:false,duck:false,floor:0,flash:0};
+ RState={x:isHost?48:4,z:isHost?48:4,hp:100,yaw:0,pitch:0,off:false,duck:false,floor:0,flash:0,moving:false,walkPhase:0};
  remoteMesh.position.set(RState.x,H(RState.x,RState.z),RState.z);
  send({t:"reset",round:roundNum});
  on=true;paused=false;K={};firing=false;mv={x:0,y:0};arrowJoy={x:0,y:0};syncArrowJoystick();
@@ -281,7 +311,7 @@ function toggleDoor(){
  if(floor)return;
  const dr=doors.find(d=>Math.hypot(P.x-d.x,P.z-d.z)<3);
  if(!dr||(dr.open&&Math.hypot(P.x-dr.x,P.z-dr.z)<1.1))return;
- dr.open=!dr.open;beep(140,.25,.15);
+ dr.open=!dr.open;doorSound(dr.open);
  send({t:"door",i:dr.i,j:dr.j,open:dr.open});
 }
 
@@ -295,7 +325,8 @@ function bindConn(c){
  });
  c.on("data",d=>{
   if(d.t==="state"){
-   RState.x=d.x;RState.z=d.z;RState.hp=d.hp;RState.yaw=d.yaw;RState.pitch=d.pitch;RState.off=d.off;RState.duck=d.duck;RState.floor=d.floor;
+   const moved=Math.hypot(d.x-RState.x,d.z-RState.z)>.015;
+   RState.x=d.x;RState.z=d.z;RState.hp=d.hp;RState.yaw=d.yaw;RState.pitch=d.pitch;RState.off=d.off;RState.duck=d.duck;RState.floor=d.floor;RState.moving=moved||Boolean(d.moving);
    remoteMesh.position.set(d.x,H(d.x,d.z),d.z);
    remoteMesh.rotation.y=d.yaw;
    remoteMesh.scale.y=d.duck?.68:1;
@@ -305,10 +336,10 @@ function bindConn(c){
    spawnBullet(new THREE.Vector3(...d.from),new THREE.Vector3(...d.dir),false);
    beep(380,.1,.18);
   }else if(d.t==="door"){
-   const dr=doors.find(x=>x.i===d.i&&x.j===d.j);if(dr)dr.open=d.open;
+   const dr=doors.find(x=>x.i===d.i&&x.j===d.j);if(dr){dr.open=d.open;doorSound(dr.open)}
   }else if(d.t==="reset"){
    roundNum=d.round;roundOver=false;setFloor(0);doors.forEach(x=>x.open=false);
-   P={x:isHost?4:48,z:isHost?4:48,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0};
+   P={x:isHost?4:48,z:isHost?4:48,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0,stepT:0};
    yaw=isHost?-2.4:0.75;pitch=0;
    on=true;paused=false;$("pause").style.display="none";$("menu").style.display="none";
    if(matchMedia("(pointer:coarse)").matches)$("joyStick").style.display="block";
@@ -361,13 +392,19 @@ function loop(t){requestAnimationFrame(loop);const rawDt=(t-last)/1000||0,dt=Mat
   P.vx+=((-sn*f+cs*s)*v-P.vx)*Math.min(1,dt*12);P.vz+=((-cs*f-sn*s)*v-P.vz)*Math.min(1,dt*12);
   move(P,P.vx,P.vz,.4);
   const nf=P.z>50&&P.x>34&&P.x<46?+(P.x>40):floor;if(nf!==floor)setFloor(nf);
-  P.moving=!!(Math.abs(f)>.05||Math.abs(s)>.05);
+  P.moving=Math.hypot(P.vx,P.vz)>.004;
+  if(P.moving&&!P.duck){
+   P.stepT-=(K.ShiftLeft?1.45:1)*dt;
+   if(P.stepT<=0){P.stepT=.38;footstepSound()}
+  }else{
+   P.stepT=.1;
+  }
   P.eye+=((P.duck?.9:1.6)-P.eye)*Math.min(1,dt*12);
   P.cd-=dt;if(P.rl&&(P.rl-=dt)<=0){P.rl=0;P.ammo=12}
   if(RState.flash>0)RState.flash=Math.max(0,RState.flash-dt);
   if(firing)shoot();
   bullets(dt);
-  if((syncT-=dt)<=0){syncT=.05;send({t:"state",x:P.x,z:P.z,hp:P.hp,yaw,pitch,off:P.off,duck:P.duck,floor})}
+  if((syncT-=dt)<=0){syncT=.05;send({t:"state",x:P.x,z:P.z,hp:P.hp,yaw,pitch,off:P.off,duck:P.duck,floor,moving:P.moving})}
   $("hurt").style.opacity=Math.max(0,$("hurt").style.opacity-dt*2);
   if(hitT>0&&(hitT-=dt)<=0)$("cross").classList.remove("hit");
   const spread=1+(P.moving?.18:0)+(P.cd>.15?.22:0);
@@ -378,11 +415,26 @@ function loop(t){requestAnimationFrame(loop);const rawDt=(t-last)/1000||0,dt=Mat
  cam.position.set(P.x*.8,P.eye+H(P.x,P.z),P.z*.8);cam.rotation.set(pitch,yaw,0);
  doors.forEach(d=>d.g.rotation.y+=((d.open?1.6:0)-d.g.rotation.y)*Math.min(1,dt*8));
  lamp.position.set(P.x,cam.position.y,P.z);
- torch.distance=46;
- torch.intensity=P.off?0:(Math.sin(t/2300)>.96&&Math.random()<.5?1.2:7.5);
+ torch.distance=32;
+ torch.intensity=P.off?0:(Math.sin(t/2300)>.96&&Math.random()<.5?1.1:3.8);
  for(const l of lights){if(l.userData.i===undefined)l.userData.i=l.intensity;l.intensity=l===lamp?.22:l.userData.i*.45}
- boom.intensity=P.cd>.15?3.2:0;flash.visible=P.cd>.15;
+ boom.intensity=P.cd>.15?2.5:0;flash.visible=P.cd>.15;
  remoteFlash.visible=RState.flash>0;
+ if(RState.moving&&!RState.duck){
+  RState.walkPhase+=dt*10;
+  const swing=Math.sin(RState.walkPhase)*.55;
+  leftLeg.rotation.x=swing;
+  rightLeg.rotation.x=-swing;
+  leftArm.rotation.x=-swing*.45;
+  rightArm.rotation.x=swing*.35;
+  remoteBody.position.y=Math.abs(Math.cos(RState.walkPhase))*.06;
+ }else{
+  leftLeg.rotation.x*=Math.max(0,1-dt*12);
+  rightLeg.rotation.x*=Math.max(0,1-dt*12);
+  leftArm.rotation.x*=Math.max(0,1-dt*12);
+  rightArm.rotation.x*=Math.max(0,1-dt*12);
+  remoteBody.position.y=0;
+ }
  remoteMesh.visible=(RState.floor===floor)&&RState.hp>0;
  R.render(world,cam);
 }
