@@ -1,912 +1,410 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Deadhouse</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #050608;
-      color: #e6e9ef;
-      font-family: system-ui, -apple-system, sans-serif;
-      overflow: hidden;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: none;
-    }
-    canvas {
-      display: block;
-      touch-action: none;
-    }
-    #hud {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 10;
-    }
-    #lobby {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(5, 6, 8, 0.92);
-      z-index: 20;
-      pointer-events: auto;
-    }
-    .panel {
-      width: min(92vw, 420px);
-      background: #0e1117;
-      border: 1px solid #222834;
-      border-radius: 10px;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    h1 { font-size: 1.5rem; letter-spacing: 0.06em; }
-    p.sub { color: #9aa4b8; font-size: 0.9rem; line-height: 1.4; }
-    .row { display: flex; gap: 8px; }
-    input {
-      flex: 1;
-      background: #07090d;
-      border: 1px solid #2c3444;
-      color: #fff;
-      padding: 10px 12px;
-      border-radius: 6px;
-      font-size: 1rem;
-      text-transform: uppercase;
-    }
-    button {
-      background: #2563eb;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      padding: 10px 14px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover { background: #1d4ed8; }
-    button.secondary { background: #1f2633; border: 1px solid #303a4d; }
-    button.secondary:hover { background: #283142; }
-    #status {
-      min-height: 20px;
-      font-size: 0.88rem;
-      color: #fbbf24;
-      word-break: break-word;
-    }
-    #top-bar {
-      position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-      font-size: 0.85rem;
-    }
-    .stat-box {
-      background: rgba(10, 12, 18, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 8px 12px;
-      border-radius: 6px;
-      line-height: 1.4;
-    }
-    #crosshair {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      width: 8px;
-      height: 8px;
-      margin: -4px 0 0 -4px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.75);
-    }
-    #end-banner {
-      display: none;
-      position: fixed;
-      top: 22%;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(12, 15, 22, 0.92);
-      border: 1px solid #334155;
-      padding: 18px 26px;
-      border-radius: 8px;
-      text-align: center;
-      pointer-events: auto;
-      z-index: 15;
-    }
-    #end-banner button { margin-top: 12px; }
-
-    /* Virtual Joystick + Touch Controls */
-    #touch-controls {
-      display: none;
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 12;
-    }
-    #touch-controls.active {
-      display: block;
-    }
-    #joystick-base {
-      position: fixed;
-      bottom: 28px;
-      left: 28px;
-      width: 124px;
-      height: 124px;
-      border-radius: 50%;
-      background: rgba(18, 24, 36, 0.65);
-      border: 2px solid rgba(148, 163, 184, 0.35);
-      pointer-events: auto;
-      touch-action: none;
-    }
-    #joystick-knob {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 50px;
-      height: 50px;
-      margin: -25px 0 0 -25px;
-      border-radius: 50%;
-      background: rgba(59, 130, 246, 0.85);
-      border: 2px solid rgba(219, 234, 254, 0.75);
-      transform: translate(0px, 0px);
-      pointer-events: none;
-    }
-    .action-pad {
-      position: fixed;
-      bottom: 28px;
-      right: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      pointer-events: auto;
-      touch-action: none;
-    }
-    .action-btn {
-      min-width: 84px;
-      height: 54px;
-      border-radius: 12px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      touch-action: none;
-    }
-    #btn-fire {
-      background: rgba(220, 38, 38, 0.88);
-      border: 1px solid rgba(254, 202, 202, 0.35);
-      color: #fff;
-    }
-    #btn-fire.pressed {
-      background: rgba(185, 28, 28, 1);
-    }
-    #btn-light {
-      background: rgba(30, 41, 59, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: #fef08a;
-    }
-  </style>
-</head>
-<body>
-  <div id="lobby">
-    <div class="panel">
-      <h1>DEADHOUSE</h1>
-      <p class="sub">Desktop: WASD or Arrow joystick move, Mouse look, Click shoot, F light.<br/>Touch: Left joystick move, Drag screen to look, FIRE &amp; LIGHT buttons.</p>
-      <button id="create-btn">Create Room</button>
-      <div class="row">
-        <input id="code-input" maxlength="6" placeholder="ROOM CODE" />
-        <button id="join-btn" class="secondary">Join Room</button>
-      </div>
-      <div id="status"></div>
-    </div>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dead House — 2P Room Code Duel</title>
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{margin:0;height:100%;overflow:hidden;background:#090c0b;color:#e8e4d4;font:16px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none}
+#game{position:relative;height:100%}
+.hud{position:absolute;pointer-events:none;font-weight:700;font-size:20px;text-shadow:0 2px 3px #000}
+#stats{left:14px;bottom:12px}#round{left:14px;top:12px}#net{left:14px;top:38px;font-size:14px;color:#a8d65c}
+#cross{left:50%;top:50%;width:28px;height:28px;transform:translate(-50%,-50%) scale(1);transition:transform .08s ease-out}
+#cross::before,#cross::after{content:"";position:absolute;background:rgba(232,228,212,.9);box-shadow:0 0 2px #000}
+#cross::before{left:50%;top:2px;width:2px;height:24px;transform:translateX(-50%)}
+#cross::after{top:50%;left:2px;height:2px;width:24px;transform:translateY(-50%)}
+#cross i{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#a8d65c}
+#cross.hit::before,#cross.hit::after{background:#ff5959}
+#cross.hit i{background:#ff5959}
+#hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 110px rgba(220,70,40,.85);opacity:0}
+#menu{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#090c0bf2;padding:18px;gap:12px}
+h1{font:900 48px Georgia,serif;margin:0;color:#a8d65c}
+button{font:700 16px system-ui;border:0;border-radius:6px;padding:10px 20px;background:#a8d65c;color:#0d1210;cursor:pointer}
+button.sec{background:#26332c;color:#e8e4d4;border:1px solid #485e52}
+button:disabled{opacity:.45;cursor:default}
+input{width:150px;text-align:center;text-transform:uppercase;letter-spacing:3px;font:700 20px monospace;padding:8px 12px;border-radius:6px;border:1px solid #485e52;background:#121a16;color:#e8e4d4}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.code-badge{font:700 24px monospace;letter-spacing:4px;color:#a8d65c;min-height:32px}
+.t{position:absolute;right:16px;width:72px;height:72px;border-radius:50%;opacity:.8;display:none;padding:0;touch-action:none}
+#joyStick{position:absolute;left:22px;bottom:76px;width:116px;height:116px;border-radius:50%;background:rgba(20,28,24,.55);border:2px solid rgba(168,214,92,.45);display:none;pointer-events:none}
+#joyKnob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:rgba(168,214,92,.82);border:2px solid #e8e4d4;transform:translate(0,0)}
+</style></head><body>
+<div id="game">
+<div id="hurt"></div>
+<div class="hud" id="round">Round 1</div>
+<div class="hud" id="net">Disconnected</div>
+<div class="hud" id="stats"></div>
+<div class="hud" id="cross"><i></i></div>
+<div id="joyStick"><div id="joyKnob"></div></div>
+<button class="t" id="fire" style="bottom:90px">Fire</button>
+<button class="t" id="rel" style="bottom:10px">Reload</button>
+<button class="t" id="duck" style="bottom:90px;right:96px">Crouch</button>
+<button class="t" id="hid" style="bottom:10px;right:96px">Door</button>
+<button class="t" id="lite" style="bottom:170px">Light</button>
+<button id="pb" style="position:absolute;left:50%;top:8px;transform:translateX(-50%);padding:6px 14px">Pause (P)</button>
+<div id="pause" style="position:absolute;inset:0;z-index:6;display:none;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#000c">
+  <h1>Paused</h1><button id="res">Resume</button><button class="sec" id="menuBtn">Room Menu</button>
+</div>
+<div id="menu">
+  <h1>Dead House</h1>
+  <p id="msg" style="max-width:520px;margin:0">Create a room for a code, or enter a room code to join and shoot the other player until their health reaches 0.</p>
+  <div class="row">
+    <button id="createBtn">Create Room</button>
+    <span id="roomCodeOut" class="code-badge"></span>
   </div>
-
-  <div id="hud">
-    <div id="top-bar">
-      <div class="stat-box" id="player-stats">HP: 100 | Enemy HP: 100 | Light: ON</div>
-      <div class="stat-box" id="conn-stats">Room: --</div>
-    </div>
-    <div id="crosshair"></div>
-    <div id="end-banner">
-      <div id="end-text" style="font-size: 1.2rem; font-weight: 700;"></div>
-      <button id="rematch-btn">Play Again</button>
-    </div>
+  <div class="row">
+    <input id="codeInput" maxlength="6" placeholder="CODE">
+    <button class="sec" id="joinBtn">Join Room</button>
   </div>
-
-  <div id="touch-controls">
-    <div id="joystick-base" aria-label="Movement joystick">
-      <div id="joystick-knob"></div>
-    </div>
-    <div class="action-pad">
-      <button type="button" id="btn-light" class="action-btn">LIGHT</button>
-      <button type="button" id="btn-fire" class="action-btn">FIRE</button>
-    </div>
+  <div class="row">
+    <button id="startBtn" disabled>Start Round</button>
   </div>
+  <p style="max-width:540px;font-size:13px;opacity:.85;margin:0">WASD or Arrow joystick move, Shift sprint, Mouse aim, Click/Space shoot, R reload, C crouch, E open doors, F flashlight, P pause.</p>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const M=["###############","#.....#.......#","#.....#.......#","#..o.....#....#","#.....#..#....#","#.....#.......#","###.#####.#####","#.............#","#####.######.##","#o.....#.....o#","####.######.###","#.............#","#.............#","#....o........#","###############"];
+const N=15,S=4,$=i=>document.getElementById(i),doors=[],lights=[];
+let floor=0;
+const H=(x,z)=>z>50&&x>34&&x<46?1.8+(x-34)/3:floor?5.8:Math.max(0,Math.min(1,z/S-9.5))*1.8;
+const wall=(x,z)=>{const i=Math.round(x/S),j=Math.round(z/S);if((M[j]||"")[i]!==".")return true;const d=!floor&&doors.find(d=>d.i===i&&d.j===j);return!!d&&(Math.abs(x-d.x)>1.1||(!d.open&&Math.abs(z-d.z)<.35))};
 
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
-      }
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x07090d,7,36);scene.background=new THREE.Color(0x07090d);
+const cam=new THREE.PerspectiveCamera(75,1,.1,100);cam.rotation.order="YXZ";
+const R=new THREE.WebGLRenderer({antialias:true});$("game").prepend(R.domElement);
+function size(){const w=$("game").clientWidth,h=$("game").clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+
+const tc=document.createElement("canvas");tc.width=tc.height=128;{const g=tc.getContext("2d");g.fillStyle="#ccc";g.fillRect(0,0,128,128);for(let y=0;y<128;y+=8)for(let x=0;x<128;x+=8){const v=200+Math.random()*55|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x,y,8,8)}}
+const tex=new THREE.CanvasTexture(tc);tex.magFilter=THREE.NearestFilter;
+const geos={},mats={},gmats={};
+const geo=(w,h,d)=>{const k=w+"_"+h+"_"+d;return geos[k]||(geos[k]=new THREE.BoxGeometry(w,h,d))};
+const mat=c=>mats[c]||(mats[c]=new THREE.MeshPhongMaterial({color:c,map:tex,shininess:12}));
+const gmat=c=>gmats[c]||(gmats[c]=new THREE.MeshBasicMaterial({color:c,fog:false}));
+function addLight(l){lights.push(l);scene.add(l);return l}
+function box(w,h,d,c,x,y,z,p=scene){const m=new THREE.Mesh(geo(w,h,d),mat(c));m.position.set(x,y,z);p.add(m);return m}
+
+// Dim ambient/room lights so the flashlight beam is needed to see clearly
+addLight(new THREE.HemisphereLight(0x52607a,0x1d1712,.22));
+const lamp=addLight(new THREE.PointLight(0x667799,.18,7));
+const torch=new THREE.SpotLight(0xfff4d6,7.5,46,.66,.52,1.1);
+const boom=new THREE.PointLight(0xffaa33,0,10);cam.add(boom);boom.position.set(.2,-.1,-1);lights.push(boom);
+
+const B=[],FX=[];
+function bit(s,c,pos,v,life,glow){const m=new THREE.Mesh(geo(s,s,s),glow?gmat(c):mat(c));m.position.copy(pos);scene.add(m);FX.push({m,v,life})}
+function burst(pos,c,n,glow){for(let i=0;i<n;i++)bit(.06,c,pos,new THREE.Vector3(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(3.5),.45+Math.random()*.35,glow)}
+
+const pc=document.createElement("canvas");pc.width=pc.height=128;{const g=pc.getContext("2d");for(let r=0;r<8;r++){const v=170+Math.random()*80|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(0,r*16,128,16);g.fillStyle="#444";g.fillRect(0,r*16,128,1)}}
+const ft=new THREE.CanvasTexture(pc);ft.magFilter=THREE.NearestFilter;ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(20,20);
+box(N*S,.2,N*S,0xa8744a,28,-.1,28).material=new THREE.MeshPhongMaterial({color:0xa8744a,map:ft});
+
+const roofGroup=new THREE.Group();scene.add(roofGroup);
+function buildRoof(){roofGroup.clear();
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(!(j===13&&i>8&&i<12)){
+  const x=i*S,z=j*S,ceil=5.6+Math.max(0,H(x,z)-1.8)*.35;
+  box(S,.2,S,0x77746c,x,ceil,z,roofGroup);
+  box(S,.12,.22,0x5a3d28,x,ceil-.14,z-S/2+.11,roofGroup);
+  box(S,.12,.22,0x5a3d28,x,ceil-.14,z+S/2-.11,roofGroup);
+ }
+ box(N*S,.22,N*S,0x6e6a62,28,11.5,28,roofGroup);
+ for(let i=0;i<=N;i++)box(.18,.24,N*S,0x4a3120,i*S-S/2,11.62,28,roofGroup);
+}
+buildRoof();
+
+box(N*S,1.8,16,0x5a3d28,28,.9,50);
+for(const c of[4,11]){for(let k=0;k<8;k++)box(S,(k+1)*.225,.5,k%2?0x7a5233:0x6a462b,c*S,(k+1)*.1125,38.25+k*.5);for(const s of[-1.9,1.9]){const r=box(.1,.12,4.4,0x2a1a10,c*S+s,1.9,40);r.rotation.x=-.42}}
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.2;R.setPixelRatio(Math.min(devicePixelRatio,1.25));size();
+
+for(const[x,z]of[[12,10],[42,12],[28,28],[28,50]]){
+ box(.9,.15,.9,0xffffff,x,5.5,z).material=gmat(0xffe6b8);
+ const l=addLight(new THREE.SpotLight(0xffd9a0,.32,20,1.2,.75));l.position.set(x,5.3,z);l.target.position.set(x,0,z);scene.add(l.target);
+ const a=addLight(new THREE.PointLight(0xffd9a0,.08,12));a.position.set(x,4.6,z);
+}
+
+M.forEach((r,j)=>[...r].forEach((c,i)=>{const x=i*S,z=j*S;
+ if(c==="#"){const y=j>10?1.8:0;box(S,5.6,S,(i+j)%2?0x9aa68e:0x929e86,x,2.8,z);box(S+.04,.9,S+.04,0x5d4028,x,y+.45,z);box(S+.08,.12,S+.08,0xd8d0bc,x,y+.95,z)}
+ if(c==="o")furnish(i,j,x,H(x,z),z);
+}));
+
+function furnish(i,j,x,y,z){const b=(w,h,d,c,a,e,f)=>box(w,h,d,c,x+a,y+e,z+f);
+ if(j>10){b(2.4,.5,3.4,0x5d4028,0,.3,0);b(2.3,.3,3.3,0xe8e4da,0,.7,0);b(2.34,.12,2.2,0x8a2f3f,0,.9,.55);b(1,.2,.6,0xffffff,0,.95,-1.2);b(2.5,1.4,.15,0x4a2f1c,0,.8,-1.75)}
+ else if(j<6){b(3.4,.55,1.3,0x3f5f7a,0,.4,0);b(3.4,.9,.35,0x36536b,0,1,.55);for(const s of[-1.6,1.6])b(.35,.9,1.3,0x2f485e,s,.7,0);for(const s of[-.75,.75])b(1.4,.18,1,0x4d7090,s,.75,-.1)}
+ else{b(3.9,.12,2.4,0x8a5a36,0,1.05,0);for(const a of[-1.7,1.7])for(const f of[-1,1])b(.16,1,.16,0x4a2f1c,a,.5,f);for(const f of[-1.65,1.65]){b(.8,.1,.7,0x6a462b,0,.65,f);b(.8,.9,.1,0x6a462b,0,1.15,f*1.2)}b(.5,.06,.5,0xffffff,-.8,1.15,0);b(.2,.5,.2,0x2f6b4a,.6,1.35,0)}
+}
+
+M.forEach((r,j)=>[...r].forEach((c,i)=>{if(c==="#"||j===10)return;const col=j<6?(i<6?0xb8a27e:0xd9d3a8):j<10?(i<8?0x8c4a48:0x6f8a72):0x8f86ad;
+ for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])if(M[j+b]&&M[j+b][i+a]==="#")box(a?.02:S,4.6,b?.02:S,col,i*S+a*1.975,H(i*S,j*S)+3.3,j*S+b*1.975);
+}));
+
+for(const[i,j]of[[3,6],[10,6],[5,8],[12,8]]){const x=i*S,z=j*S;box(S,2.4,S,0xcfc6b0,x,4.4,z);for(const s of[-1,1])box(.9,3.2,S,0xcfc6b0,x+s*1.55,1.6,z);const g=new THREE.Group();g.position.set(x-1.1,0,z);scene.add(g);box(2.2,3.2,.16,0x7a4a2a,1.1,1.6,0,g);for(const y of[.9,2.3])box(1.5,1,.2,0x5d3a20,1.1,y,0,g);box(.14,.14,.34,0xd9b44a,1.9,1.55,0,g);doors.push({i,j,x,z,g,open:false})}
+
+const down=[...M],upper=["###############","#.....#.......#","#.o...#....o..#","#.....#.......#","###.#####.#####","#.............#","#.............#","#####.###.#####","#......#......#","#.o....#....o.#","#......#......#","###.#######.###","#.............#","#.............#","###############"];
+upper.forEach((r,j)=>[...r].forEach((c,i)=>{if(c==="#")box(S,5.6,S,(i+j)%2?0xb7a4b8:0xae9bb0,i*S,8.6,j*S);if(c==="o")furnish(i,11,i*S,5.8,j*S)}));
+for(const[x,z]of[[12,8],[44,8],[28,24],[12,36],[44,36],[28,50]]){const l=addLight(new THREE.PointLight(0xffd9a0,.16,12));l.position.set(x,10.3,z)}
+for(let k=0;k<12;k++)box(1,(k+1)/3,3.8,k%2?0x7a5233:0x6a462b,34.5+k,1.8+(k+1)/6,52);
+
+const gun=new THREE.Group(),slide=new THREE.Group(),mag=new THREE.Group();gun.add(slide,mag);
+const metal=(c,s)=>new THREE.MeshPhongMaterial({color:c,specular:0xaaaaaa,shininess:s});
+const part=(w,h,d,c,x,y,z,p=gun,s=70)=>{const m=box(w,h,d,c,x,y,z,p);m.material=metal(c,s);return m};
+part(.11,.085,.52,0x3a3d42,0,.025,0,slide);part(.07,.025,.5,0x50545a,0,.075,0,slide,120);
+const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.07,12),metal(0x777b80,120));barrel.rotation.x=1.571;barrel.position.set(0,.025,-.28);gun.add(barrel);
+part(.1,.045,.46,0x222428,0,-.04,.01);part(.098,.24,.125,0x1c1a18,0,-.17,.15,gun,15).rotation.x=.25;
+part(.075,.22,.09,0x55585e,0,-.19,.155,mag).rotation.x=.25;
+const flash=box(.14,.14,.14,0xffdd55,0,0,-.38,gun);flash.material=gmat(0xffdd55);
+gun.position.set(.28,-.25,-.6);cam.add(gun);
+gun.add(torch);torch.position.set(0,-.07,-.32);cam.add(torch.target);torch.target.position.set(0,-.05,-11);part(.07,.07,.2,0x222222,0,-.085,-.16);
+
+// Opponent rig with clearly visible weapon + muzzle flash + spotlight
+const remoteMesh=new THREE.Group();
+box(.68,.78,.38,0x4a78b8,0,1.12,0,remoteMesh);
+box(.44,.44,.44,0xd8b498,0,1.76,0,remoteMesh);
+for(const s of[-1,1])box(.24,.72,.28,0x273142,s*.19,.36,0,remoteMesh);
+box(.22,.22,.66,0xd8b498,-.34,1.35,.26,remoteMesh);
+const remoteGun=new THREE.Group();
+const rgSlide=new THREE.Mesh(geo(.13,.11,.66),metal(0x4a4f59,110));rgSlide.position.set(0,.03,0);remoteGun.add(rgSlide);
+const rgFrame=new THREE.Mesh(geo(.12,.06,.58),metal(0x23272e,80));rgFrame.position.set(0,-.04,.02);remoteGun.add(rgFrame);
+const rgBarrel=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,.14,10),metal(0x8e95a0,130));rgBarrel.rotation.x=1.571;rgBarrel.position.set(0,.03,.38);remoteGun.add(rgBarrel);
+const rgGrip=new THREE.Mesh(geo(.11,.26,.14),metal(0x282420,25));rgGrip.position.set(0,-.17,-.16);rgGrip.rotation.x=-.25;remoteGun.add(rgGrip);
+const remoteFlash=new THREE.Mesh(geo(.18,.18,.18),gmat(0xffdd55));remoteFlash.position.set(0,.03,.48);remoteFlash.visible=false;remoteGun.add(remoteFlash);
+remoteGun.position.set(.34,1.35,.46);
+remoteMesh.add(remoteGun);
+const remoteBar=new THREE.Sprite(new THREE.SpriteMaterial({color:0x4ce068}));remoteBar.position.y=2.35;remoteMesh.add(remoteBar);
+scene.add(remoteMesh);
+
+const world=new THREE.Scene();world.add(scene,cam);scene.scale.set(.8,1,.8);world.fog=scene.fog;world.background=scene.background;
+
+let isHost=true,peer=null,conn=null,roundNum=1,wins={me:0,them:0},roundOver=false;
+let P={x:4,z:4,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0};
+let RState={x:48,z:48,hp:100,yaw:0,pitch:0,off:false,duck:false,floor:0,flash:0};
+let K={},on=false,paused=false,last=0,yaw=-2.4,pitch=0,firing=false,mv={x:0,y:0},arrowJoy={x:0,y:0},ac,hitT=0,syncT=0;
+
+function syncArrowJoystick(){
+ const ax=((K.ArrowRight?1:0)-(K.ArrowLeft?1:0));
+ const ay=((K.ArrowUp?1:0)-(K.ArrowDown?1:0));
+ const len=Math.hypot(ax,ay);
+ arrowJoy.x=len>1?ax/len:ax;
+ arrowJoy.y=len>1?ay/len:ay;
+ const knob=$("joyKnob");
+ if(knob)knob.style.transform=`translate(${(arrowJoy.x*32).toFixed(1)}px,${(-arrowJoy.y*32).toFixed(1)}px)`;
+}
+
+function hitFlash(){hitT=.12;$("cross").classList.add("hit")}
+function beep(f,d,v=.08){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type="sawtooth";o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(30,ac.currentTime+d);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function move(o,dx,dz,r){const ox=o.x,oz=o.z,h0=H(ox,oz);if(!wall(o.x+dx+Math.sign(dx)*r,o.z-r)&&!wall(o.x+dx+Math.sign(dx)*r,o.z+r))o.x+=dx;if(!wall(o.x-r,o.z+dz+Math.sign(dz)*r)&&!wall(o.x+r,o.z+dz+Math.sign(dz)*r))o.z+=dz;if(Math.abs(H(o.x,o.z)-h0)>.8){o.x=ox;o.z=oz}}
+function reload(){if(!P.rl&&P.ammo<12){P.rl=1.5;beep(300,.06);setTimeout(()=>beep(220,.08),700);setTimeout(()=>beep(520,.06,.15),1150)}}
+function setFloor(nf){floor=nf;M.splice(0,N,...(floor?upper:down));buildRoof()}
+
+function startDuelRound(nextRound=false){
+ if(nextRound)roundNum++;
+ roundOver=false;
+ setFloor(0);
+ doors.forEach(d=>d.open=false);
+ [...B,...FX].forEach(o=>scene.remove(o.m));B.length=FX.length=0;
+ P={x:isHost?4:48,z:isHost?4:48,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0};
+ yaw=isHost?-2.4:0.75;pitch=0;
+ RState={x:isHost?48:4,z:isHost?48:4,hp:100,yaw:0,pitch:0,off:false,duck:false,floor:0,flash:0};
+ remoteMesh.position.set(RState.x,H(RState.x,RState.z),RState.z);
+ send({t:"reset",round:roundNum});
+ on=true;paused=false;K={};firing=false;mv={x:0,y:0};arrowJoy={x:0,y:0};syncArrowJoystick();
+ $("pause").style.display="none";$("menu").style.display="none";
+ if(matchMedia("(pointer:coarse)").matches)$("joyStick").style.display="block";
+ if(!matchMedia("(pointer:coarse)").matches)lock();
+}
+
+function endRound(iWon){
+ if(roundOver)return;
+ roundOver=true;on=false;firing=false;
+ $("joyStick").style.display="none";
+ if(iWon)wins.me++;else wins.them++;
+ document.exitPointerLock&&document.exitPointerLock();
+ $("msg").textContent=iWon
+  ?`You eliminated the opponent! Score: You ${wins.me} - ${wins.them} Opponent`
+  :`You were eliminated! Score: You ${wins.me} - ${wins.them} Opponent`;
+ $("startBtn").disabled=false;
+ $("startBtn").textContent="Next Round";
+ $("menu").style.display="flex";
+}
+
+function spawnBullet(from,dir,mine){
+ const m=new THREE.Mesh(geo(.05,.05,.62),gmat(mine?0xffd766:0xff6644));
+ m.position.copy(from);m.lookAt(from.clone().add(dir));scene.add(m);
+ B.push({m,dir,life:1.1,mine});
+}
+
+function shoot(){
+ if(P.cd>0||P.rl||roundOver)return;
+ if(!P.ammo)return reload();
+ P.ammo--;P.cd=.22;
+ beep(420,.11,.28);beep(110,.3,.22);
+ cam.position.set(P.x*.8,P.eye+H(P.x,P.z),P.z*.8);cam.rotation.set(pitch,yaw,0);cam.updateMatrixWorld();
+ const from=cam.localToWorld(new THREE.Vector3(.1,-.09,-.5));
+ const dir=cam.localToWorld(new THREE.Vector3(0,0,-12)).sub(from).normalize();
+ from.x/=.8;from.z/=.8;dir.x/=.8;dir.z/=.8;dir.normalize();
+ spawnBullet(from,dir,true);
+ send({t:"shot",from:[from.x,from.y,from.z],dir:[dir.x,dir.y,dir.z]});
+ pitch=Math.min(1,pitch+.012);
+}
+
+function bullets(dt){
+ for(let i=B.length-1;i>=0;i--){
+  const b=B[i],p=b.m.position;let dead=(b.life-=dt)<0;
+  for(let s=0;s<8&&!dead;s++){
+   p.addScaledVector(b.dir,48*dt/8);
+   if(b.mine){
+    const rh=RState.duck?1.35:1.95;
+    if(p.y>=remoteMesh.position.y&&p.y<=remoteMesh.position.y+rh&&Math.hypot(remoteMesh.position.x-p.x,remoteMesh.position.z-p.z)<.55){
+     dead=true;const head=p.y>remoteMesh.position.y+(RState.duck?1.0:1.5);const dmg=head?35:20;
+     hitFlash();burst(p,0xffaa44,head?18:10,true);beep(180,.09,.15);
+     RState.hp=Math.max(0,RState.hp-dmg);
+     if(RState.hp<=0){send({t:"win"});endRound(true)}
     }
-  </script>
-  <script type="module">
-    import * as THREE from 'three';
-
-    const PREFIX = 'deadhouse-dh-';
-    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
-
-    const statusEl = document.getElementById('status');
-    const lobbyEl = document.getElementById('lobby');
-    const createBtn = document.getElementById('create-btn');
-    const joinBtn = document.getElementById('join-btn');
-    const codeInput = document.getElementById('code-input');
-    const statsEl = document.getElementById('player-stats');
-    const connEl = document.getElementById('conn-stats');
-    const endBanner = document.getElementById('end-banner');
-    const endText = document.getElementById('end-text');
-    const rematchBtn = document.getElementById('rematch-btn');
-    const touchControlsEl = document.getElementById('touch-controls');
-    const joystickBase = document.getElementById('joystick-base');
-    const joystickKnob = document.getElementById('joystick-knob');
-    const fireBtn = document.getElementById('btn-fire');
-    const lightBtn = document.getElementById('btn-light');
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x05070a);
-    scene.fog = new THREE.FogExp2(0x05070a, 0.055);
-
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 120);
-    camera.rotation.order = 'YXZ';
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    document.body.appendChild(renderer.domElement);
-
-    // Subtle fill so dark spaces stay atmospheric without washing out the flashlight cone
-    const ambientLight = new THREE.AmbientLight(0x182032, 0.28);
-    scene.add(ambientLight);
-
-    // Stronger, wider flashlight beam for clear visibility ahead
-    const flashlight = new THREE.SpotLight(0xfff6dc, 12, 42, Math.PI / 4.5, 0.6, 1.15);
-    flashlight.castShadow = true;
-    flashlight.shadow.mapSize.set(1024, 1024);
-    camera.add(flashlight);
-
-    const flashlightTarget = new THREE.Object3D();
-    flashlightTarget.position.set(0, -0.15, -14);
-    camera.add(flashlightTarget);
-    flashlight.target = flashlightTarget;
-    scene.add(camera);
-
-    const obstacles = [];
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(60, 60),
-      new THREE.MeshStandardMaterial({ color: 0x202632, roughness: 0.85, metalness: 0.1 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x2c3444, roughness: 0.8, metalness: 0.15 });
-    const wallSpecs = [
-      [0, 2, -30, 60, 4, 1.5],
-      [0, 2, 30, 60, 4, 1.5],
-      [-30, 2, 0, 1.5, 4, 60],
-      [30, 2, 0, 1.5, 4, 60],
-      [-10, 1.8, -8, 5, 3.6, 1.5],
-      [10, 1.8, 8, 5, 3.6, 1.5],
-      [0, 1.8, 0, 2.2, 3.6, 6],
-      [-14, 1.8, 12, 2, 3.6, 6],
-      [14, 1.8, -12, 2, 3.6, 6]
-    ];
-
-    for (const [x, y, z, w, h, d] of wallSpecs) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-      mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-      obstacles.push(new THREE.Box3().setFromObject(mesh));
+   }else{
+    const myH=P.duck?1.2:1.85;
+    if(p.y>=H(P.x,P.z)&&p.y<=H(P.x,P.z)+myH&&Math.hypot(P.x-p.x,P.z-p.z)<.52){
+     dead=true;burst(p,0xff5533,12,true);
+     P.hp=Math.max(0,P.hp-20);$("hurt").style.opacity=1;beep(85,.28,.3);
+     if(P.hp<=0)endRound(false);
     }
-
-    function createOpponentRig() {
-      const group = new THREE.Group();
-
-      const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 1.25, 0.55),
-        new THREE.MeshStandardMaterial({ color: 0x7b8599, roughness: 0.65 })
-      );
-      torso.position.y = 0.95;
-      torso.castShadow = true;
-      group.add(torso);
-
-      const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.45, 0.45, 0.45),
-        new THREE.MeshStandardMaterial({ color: 0xa8b2c4, roughness: 0.6 })
-      );
-      head.position.y = 1.82;
-      head.castShadow = true;
-      group.add(head);
-
-      const gunGroup = new THREE.Group();
-      const receiver = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.16, 0.78),
-        new THREE.MeshStandardMaterial({ color: 0x333b4d, metalness: 0.65, roughness: 0.3 })
-      );
-      receiver.position.set(0, 0, -0.32);
-      gunGroup.add(receiver);
-
-      const barrel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, 0.35, 8),
-        new THREE.MeshStandardMaterial({ color: 0x161b24, metalness: 0.8, roughness: 0.25 })
-      );
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, 0.02, -0.82);
-      gunGroup.add(barrel);
-
-      gunGroup.position.set(0.46, 1.32, -0.2);
-      group.add(gunGroup);
-
-      const oppSpot = new THREE.SpotLight(0xfff4d6, 10, 38, Math.PI / 4.5, 0.6, 1.15);
-      oppSpot.position.set(0.46, 1.35, -0.95);
-      const oppTarget = new THREE.Object3D();
-      oppTarget.position.set(0.46, 1.15, -14);
-      group.add(oppSpot);
-      group.add(oppTarget);
-      oppSpot.target = oppTarget;
-
-      group.visible = false;
-      scene.add(group);
-      return { group, gunGroup, oppSpot };
-    }
-
-    const opponentRig = createOpponentRig();
-
-    const bullets = [];
-    const bulletGeo = new THREE.SphereGeometry(0.1, 8, 8);
-    const localBulletMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
-    const remoteBulletMat = new THREE.MeshBasicMaterial({ color: 0xff595e });
-
-    function spawnBullet(origin, direction, fromLocal, speed = 46) {
-      const mesh = new THREE.Mesh(bulletGeo, fromLocal ? localBulletMat : remoteBulletMat);
-      mesh.position.copy(origin);
-      scene.add(mesh);
-      bullets.push({
-        mesh,
-        velocity: direction.clone().normalize().multiplyScalar(speed),
-        fromLocal,
-        life: 1.4
-      });
-    }
-
-    let peer = null;
-    let conn = null;
-    let isHost = false;
-    let roomCode = '';
-    let gameActive = false;
-    let localHp = 100;
-    let remoteHp = 100;
-    let flashlightOn = true;
-    let lastShotTime = 0;
-    let lastSyncTime = 0;
-
-    const playerPos = new THREE.Vector3(0, 1.65, 22);
-    const remotePos = new THREE.Vector3(0, 0, -22);
-    const remoteRotY = { value: 0 };
-    const keys = {};
-
-    // Joystick state: x in [-1, 1] (right), y in [-1, 1] (forward/up)
-    const joyState = { x: 0, y: 0 };
-    let joyPointerId = null;
-    let joyMouseDragging = false;
-    const JOY_MAX_RADIUS = 36;
-
-    let fireHeld = false;
-    let lookTouchId = null;
-    let lastLookX = 0;
-    let lastLookY = 0;
-
-    function setJoystickVisual(nx, ny) {
-      const px = nx * JOY_MAX_RADIUS;
-      const py = -ny * JOY_MAX_RADIUS;
-      joystickKnob.style.transform = `translate(${px}px, ${py}px)`;
-    }
-
-    function updateJoystickFromClient(clientX, clientY) {
-      const rect = joystickBase.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      let dx = clientX - cx;
-      let dy = clientY - cy;
-      const dist = Math.hypot(dx, dy);
-      if (dist > JOY_MAX_RADIUS) {
-        dx = (dx / dist) * JOY_MAX_RADIUS;
-        dy = (dy / dist) * JOY_MAX_RADIUS;
-      }
-      joyState.x = dx / JOY_MAX_RADIUS;
-      joyState.y = -dy / JOY_MAX_RADIUS;
-      setJoystickVisual(joyState.x, joyState.y);
-    }
-
-    function resetJoystick() {
-      joyState.x = 0;
-      joyState.y = 0;
-      setJoystickVisual(0, 0);
-    }
-
-    function syncJoystickFromArrows() {
-      let ax = 0;
-      let ay = 0;
-      if (keys['ArrowLeft']) ax -= 1;
-      if (keys['ArrowRight']) ax += 1;
-      if (keys['ArrowUp']) ay += 1;
-      if (keys['ArrowDown']) ay -= 1;
-      const len = Math.hypot(ax, ay);
-      if (len > 1) {
-        ax /= len;
-        ay /= len;
-      }
-      if (joyPointerId === null && !joyMouseDragging) {
-        joyState.x = ax;
-        joyState.y = ay;
-        setJoystickVisual(ax, ay);
-      }
-    }
-
-    function syncControlsVisibility() {
-      if (gameActive) {
-        touchControlsEl.classList.add('active');
-      } else {
-        touchControlsEl.classList.remove('active');
-        resetJoystick();
-      }
-    }
-
-    function toggleFlashlight() {
-      flashlightOn = !flashlightOn;
-      flashlight.visible = flashlightOn;
-      updateHud();
-    }
-
-    function shootWeapon() {
-      if (!gameActive) return;
-      const now = performance.now();
-      if (now - lastShotTime < 220) return;
-      lastShotTime = now;
-
-      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-      const origin = camera.position.clone().addScaledVector(dir, 0.75);
-      spawnBullet(origin, dir, true);
-      sendMsg({
-        type: 'shoot',
-        ox: origin.x,
-        oy: origin.y,
-        oz: origin.z,
-        dx: dir.x,
-        dy: dir.y,
-        dz: dir.z
-      });
-    }
-
-    function resetPositions(asHost) {
-      localHp = 100;
-      remoteHp = 100;
-      flashlightOn = true;
-      flashlight.visible = true;
-      endBanner.style.display = 'none';
-      gameActive = true;
-      syncControlsVisibility();
-
-      if (asHost) {
-        playerPos.set(0, 1.65, 22);
-        camera.rotation.set(0, 0, 0);
-      } else {
-        playerPos.set(0, 1.65, -22);
-        camera.rotation.set(0, Math.PI, 0);
-      }
-      camera.position.copy(playerPos);
-      updateHud();
-    }
-
-    function updateHud() {
-      statsEl.textContent = `HP: ${localHp} | Enemy HP: ${remoteHp} | Light: ${flashlightOn ? 'ON' : 'OFF'}`;
-      connEl.textContent = roomCode ? `Room: ${roomCode} (${conn && conn.open ? 'Connected' : 'Waiting'})` : 'Room: --';
-    }
-
-    function sendMsg(payload) {
-      if (conn && conn.open) {
-        conn.send(payload);
-      }
-    }
-
-    function handleMessage(data) {
-      if (!data || typeof data !== 'object') return;
-      if (data.type === 'state') {
-        remotePos.set(data.x, data.y - 1.65, data.z);
-        remoteRotY.value = data.rotY;
-        opponentRig.oppSpot.visible = Boolean(data.flashlightOn);
-        opponentRig.group.visible = true;
-      } else if (data.type === 'shoot') {
-        const origin = new THREE.Vector3(data.ox, data.oy, data.oz);
-        const dir = new THREE.Vector3(data.dx, data.dy, data.dz);
-        spawnBullet(origin, dir, false);
-      } else if (data.type === 'hit') {
-        localHp = Math.max(0, localHp - (data.damage || 25));
-        updateHud();
-        if (localHp <= 0 && gameActive) {
-          gameActive = false;
-          syncControlsVisibility();
-          sendMsg({ type: 'round_over', loser: 'me' });
-          showEnd('YOU WERE ELIMINATED');
-        }
-      } else if (data.type === 'round_over') {
-        gameActive = false;
-        syncControlsVisibility();
-        showEnd(data.loser === 'me' ? 'YOU WIN' : 'YOU WERE ELIMINATED');
-      } else if (data.type === 'rematch') {
-        resetPositions(isHost);
-      }
-    }
-
-    function showEnd(text) {
-      endText.textContent = text;
-      endBanner.style.display = 'block';
-      if (document.pointerLockElement === renderer.domElement) {
-        document.exitPointerLock?.();
-      }
-    }
-
-    function bindConnection(activeConn, hostFlag, code) {
-      conn = activeConn;
-      isHost = hostFlag;
-      roomCode = code;
-
-      conn.on('open', () => {
-        statusEl.textContent = 'Connected! Starting match...';
-        lobbyEl.style.display = 'none';
-        resetPositions(isHost);
-        if (!isTouchDevice) {
-          renderer.domElement.requestPointerLock?.();
-        }
-      });
-
-      conn.on('data', handleMessage);
-
-      conn.on('close', () => {
-        gameActive = false;
-        syncControlsVisibility();
-        opponentRig.group.visible = false;
-        connEl.textContent = `Room: ${roomCode} (Disconnected)`;
-        lobbyEl.style.display = 'flex';
-        statusEl.textContent = 'Opponent disconnected.';
-      });
-
-      conn.on('error', (err) => {
-        statusEl.textContent = `Connection error: ${err.type || err.message || 'unknown'}`;
-      });
-    }
-
-    function initPeer(customId, onReady) {
-      if (peer) {
-        peer.destroy();
-        peer = null;
-      }
-      peer = customId ? new Peer(customId) : new Peer();
-
-      peer.on('open', (id) => onReady(id));
-      peer.on('error', (err) => {
-        statusEl.textContent = `Peer error (${err.type || 'error'}): ${err.message || 'Check room code or network'}`;
-      });
-    }
-
-    createBtn.addEventListener('click', () => {
-      const code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
-      statusEl.textContent = 'Creating room...';
-      initPeer(PREFIX + code, () => {
-        roomCode = code;
-        isHost = true;
-        statusEl.textContent = `Room ready: ${code} — waiting for Player 2...`;
-        updateHud();
-
-        peer.on('connection', (incomingConn) => {
-          if (conn && conn.open) {
-            incomingConn.close();
-            return;
-          }
-          bindConnection(incomingConn, true, code);
-        });
-      });
-    });
-
-    joinBtn.addEventListener('click', () => {
-      const code = codeInput.value.trim().toUpperCase();
-      if (!code) {
-        statusEl.textContent = 'Enter a room code first.';
-        return;
-      }
-      statusEl.textContent = `Joining ${code}...`;
-      initPeer(null, () => {
-        const outgoingConn = peer.connect(PREFIX + code, { reliable: true });
-        bindConnection(outgoingConn, false, code);
-      });
-    });
-
-    rematchBtn.addEventListener('click', () => {
-      sendMsg({ type: 'rematch' });
-      resetPositions(isHost);
-      if (!isTouchDevice) {
-        renderer.domElement.requestPointerLock?.();
-      }
-    });
-
-    // Desktop click shoot + pointer lock
-    renderer.domElement.addEventListener('click', () => {
-      if (!gameActive || isTouchDevice) return;
-      if (document.pointerLockElement !== renderer.domElement) {
-        renderer.domElement.requestPointerLock?.();
-      }
-      shootWeapon();
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!gameActive || isTouchDevice || document.pointerLockElement !== renderer.domElement) return;
-      const sensitivity = 0.0022;
-      camera.rotation.y -= e.movementX * sensitivity;
-      camera.rotation.x -= e.movementY * sensitivity;
-      camera.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, camera.rotation.x));
-    });
-
-    // Virtual joystick touch & mouse drag support
-    joystickBase.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      if (!gameActive || joyPointerId !== null) return;
-      const t = e.changedTouches[0];
-      joyPointerId = t.identifier;
-      updateJoystickFromClient(t.clientX, t.clientY);
-    }, { passive: false });
-
-    joystickBase.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyPointerId) {
-          updateJoystickFromClient(t.clientX, t.clientY);
-        }
-      }
-    }, { passive: false });
-
-    const endJoyTouch = (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyPointerId) {
-          joyPointerId = null;
-          resetJoystick();
-          syncJoystickFromArrows();
-        }
-      }
-    };
-    joystickBase.addEventListener('touchend', endJoyTouch, { passive: false });
-    joystickBase.addEventListener('touchcancel', endJoyTouch, { passive: false });
-
-    joystickBase.addEventListener('mousedown', (e) => {
-      if (!gameActive) return;
-      e.stopPropagation();
-      joyMouseDragging = true;
-      updateJoystickFromClient(e.clientX, e.clientY);
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!joyMouseDragging) return;
-      updateJoystickFromClient(e.clientX, e.clientY);
-    });
-
-    window.addEventListener('mouseup', () => {
-      if (!joyMouseDragging) return;
-      joyMouseDragging = false;
-      resetJoystick();
-      syncJoystickFromArrows();
-    });
-
-    // FIRE & LIGHT buttons
-    fireBtn.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      fireHeld = true;
-      fireBtn.classList.add('pressed');
-      shootWeapon();
-    }, { passive: false });
-
-    const releaseFireTouch = (e) => {
-      e.preventDefault();
-      fireHeld = false;
-      fireBtn.classList.remove('pressed');
-    };
-    fireBtn.addEventListener('touchend', releaseFireTouch, { passive: false });
-    fireBtn.addEventListener('touchcancel', releaseFireTouch, { passive: false });
-
-    fireBtn.addEventListener('mousedown', (e) => {
-      e.stopPropagation();
-      fireHeld = true;
-      fireBtn.classList.add('pressed');
-      shootWeapon();
-    });
-    window.addEventListener('mouseup', () => {
-      if (fireHeld) {
-        fireHeld = false;
-        fireBtn.classList.remove('pressed');
-      }
-    });
-
-    lightBtn.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      if (gameActive) toggleFlashlight();
-    }, { passive: false });
-
-    lightBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (gameActive) toggleFlashlight();
-    });
-
-    // Touch drag-to-look on canvas
-    renderer.domElement.addEventListener('touchstart', (e) => {
-      if (!gameActive) return;
-      for (const t of e.changedTouches) {
-        if (lookTouchId === null && t.identifier !== joyPointerId) {
-          lookTouchId = t.identifier;
-          lastLookX = t.clientX;
-          lastLookY = t.clientY;
-        }
-      }
-    }, { passive: true });
-
-    renderer.domElement.addEventListener('touchmove', (e) => {
-      if (!gameActive || lookTouchId === null) return;
-      for (const t of e.changedTouches) {
-        if (t.identifier === lookTouchId) {
-          const dx = t.clientX - lastLookX;
-          const dy = t.clientY - lastLookY;
-          lastLookX = t.clientX;
-          lastLookY = t.clientY;
-          const touchSens = 0.0052;
-          camera.rotation.y -= dx * touchSens;
-          camera.rotation.x -= dy * touchSens;
-          camera.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, camera.rotation.x));
-        }
-      }
-    }, { passive: true });
-
-    const clearLookTouch = (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === lookTouchId) {
-          lookTouchId = null;
-        }
-      }
-    };
-    renderer.domElement.addEventListener('touchend', clearLookTouch, { passive: true });
-    renderer.domElement.addEventListener('touchcancel', clearLookTouch, { passive: true });
-
-    window.addEventListener('keydown', (e) => {
-      keys[e.code] = true;
-      if (e.code.startsWith('Arrow')) {
-        e.preventDefault();
-        syncJoystickFromArrows();
-      }
-      if (e.code === 'KeyF' && gameActive) {
-        toggleFlashlight();
-      }
-    });
-
-    window.addEventListener('keyup', (e) => {
-      keys[e.code] = false;
-      if (e.code.startsWith('Arrow')) {
-        syncJoystickFromArrows();
-      }
-    });
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    function collidesWall(pos) {
-      const r = 0.55;
-      const testBox = new THREE.Box3(
-        new THREE.Vector3(pos.x - r, 0.1, pos.z - r),
-        new THREE.Vector3(pos.x + r, 1.8, pos.z + r)
-      );
-      return obstacles.some((box) => box.intersectsBox(testBox));
-    }
-
-    let prevTime = performance.now();
-    function animate(now) {
-      requestAnimationFrame(animate);
-      const dt = Math.min((now - prevTime) / 1000, 0.05);
-      prevTime = now;
-
-      if (gameActive) {
-        if (fireHeld) {
-          shootWeapon();
-        }
-
-        const speed = 7.5;
-        const forward = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
-        const right = new THREE.Vector3(Math.cos(camera.rotation.y), 0, -Math.sin(camera.rotation.y));
-
-        let strafe = joyState.x;
-        let throttle = joyState.y;
-        if (keys['KeyW']) throttle += 1;
-        if (keys['KeyS']) throttle -= 1;
-        if (keys['KeyD']) strafe += 1;
-        if (keys['KeyA']) strafe -= 1;
-
-        const move = new THREE.Vector3()
-          .addScaledVector(forward, throttle)
-          .addScaledVector(right, strafe);
-
-        if (move.lengthSq() > 0.0001) {
-          if (move.length() > 1) move.normalize();
-          move.multiplyScalar(speed * dt);
-          const nextX = playerPos.clone().add(new THREE.Vector3(move.x, 0, 0));
-          if (!collidesWall(nextX)) playerPos.x = nextX.x;
-          const nextZ = playerPos.clone().add(new THREE.Vector3(0, 0, move.z));
-          if (!collidesWall(nextZ)) playerPos.z = nextZ.z;
-        }
-
-        camera.position.copy(playerPos);
-
-        if (now - lastSyncTime > 50) {
-          lastSyncTime = now;
-          sendMsg({
-            type: 'state',
-            x: playerPos.x,
-            y: playerPos.y,
-            z: playerPos.z,
-            rotY: camera.rotation.y,
-            flashlightOn
-          });
-        }
-      }
-
-      opponentRig.group.position.copy(remotePos);
-      opponentRig.group.rotation.y = remoteRotY.value;
-
-      const oppBox = new THREE.Box3(
-        new THREE.Vector3(remotePos.x - 0.55, 0, remotePos.z - 0.55),
-        new THREE.Vector3(remotePos.x + 0.55, 2.0, remotePos.z + 0.55)
-      );
-
-      for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i];
-        b.life -= dt;
-        b.mesh.position.addScaledVector(b.velocity, dt);
-
-        const hitWall = obstacles.some((box) => box.containsPoint(b.mesh.position));
-        let hitOpponent = false;
-
-        if (b.fromLocal && opponentRig.group.visible && oppBox.containsPoint(b.mesh.position)) {
-          hitOpponent = true;
-          remoteHp = Math.max(0, remoteHp - 25);
-          sendMsg({ type: 'hit', damage: 25 });
-          updateHud();
-        }
-
-        if (b.life <= 0 || hitWall || hitOpponent) {
-          scene.remove(b.mesh);
-          bullets.splice(i, 1);
-        }
-      }
-
-      renderer.render(scene, camera);
-    }
-
-    requestAnimationFrame(animate);
-  </script>
-</body>
-</html>
+   }
+   if(!dead&&(p.y<H(p.x,p.z)||p.y>(floor?11.3:5.5)||(wall(p.x,p.z)&&((M[Math.round(p.z/S)]||"")[Math.round(p.x/S)]!=="o"||p.y<H(p.x,p.z)+1.3)))){
+    dead=true;p.addScaledVector(b.dir,-.2);burst(p,0xffbb55,6,true);
+   }
+  }
+  if(dead){scene.remove(b.m);B.splice(i,1)}
+ }
+ for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.v.y-=9*dt;f.m.position.addScaledVector(f.v,dt);if((f.life-=dt)<0){scene.remove(f.m);FX.splice(i,1)}}
+}
+
+function toggleDoor(){
+ if(floor)return;
+ const dr=doors.find(d=>Math.hypot(P.x-d.x,P.z-d.z)<3);
+ if(!dr||(dr.open&&Math.hypot(P.x-dr.x,P.z-dr.z)<1.1))return;
+ dr.open=!dr.open;beep(140,.25,.15);
+ send({t:"door",i:dr.i,j:dr.j,open:dr.open});
+}
+
+function send(obj){if(conn&&conn.open)conn.send(obj)}
+function bindConn(c){
+ conn=c;
+ c.on("open",()=>{
+  $("net").textContent="Connected (2P)";
+  $("startBtn").disabled=false;
+  $("msg").textContent="Connected! Click Start Round to begin.";
+ });
+ c.on("data",d=>{
+  if(d.t==="state"){
+   RState.x=d.x;RState.z=d.z;RState.hp=d.hp;RState.yaw=d.yaw;RState.pitch=d.pitch;RState.off=d.off;RState.duck=d.duck;RState.floor=d.floor;
+   remoteMesh.position.set(d.x,H(d.x,d.z),d.z);
+   remoteMesh.rotation.y=d.yaw;
+   remoteMesh.scale.y=d.duck?.68:1;
+   remoteBar.scale.set(Math.max(.01,.8*d.hp/100),.09,1);
+  }else if(d.t==="shot"){
+   RState.flash=.09;
+   spawnBullet(new THREE.Vector3(...d.from),new THREE.Vector3(...d.dir),false);
+   beep(380,.1,.18);
+  }else if(d.t==="door"){
+   const dr=doors.find(x=>x.i===d.i&&x.j===d.j);if(dr)dr.open=d.open;
+  }else if(d.t==="reset"){
+   roundNum=d.round;roundOver=false;setFloor(0);doors.forEach(x=>x.open=false);
+   P={x:isHost?4:48,z:isHost?4:48,hp:100,ammo:12,rl:0,cd:0,off:false,duck:false,moving:false,eye:1.6,vx:0,vz:0};
+   yaw=isHost?-2.4:0.75;pitch=0;
+   on=true;paused=false;$("pause").style.display="none";$("menu").style.display="none";
+   if(matchMedia("(pointer:coarse)").matches)$("joyStick").style.display="block";
+   if(!matchMedia("(pointer:coarse)").matches)lock();
+  }else if(d.t==="win"){
+   endRound(false);
+  }
+ });
+ c.on("close",()=>{$("net").textContent="Disconnected";$("startBtn").disabled=true});
+}
+
+function randCode(){
+ const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ let s="";for(let i=0;i<4;i++)s+=chars[Math.random()*chars.length|0];return s;
+}
+
+$("createBtn").onclick=()=>{
+ if(peer)peer.destroy();
+ isHost=true;
+ const code=randCode();
+ $("roomCodeOut").textContent=code;
+ $("net").textContent="Opening room...";
+ peer=new Peer("DH-"+code);
+ peer.on("open",()=>{$("net").textContent="Room "+code+" ready — waiting for player 2"});
+ peer.on("connection",c=>{bindConn(c);$("startBtn").disabled=false});
+ peer.on("error",e=>{$("net").textContent="Room error: "+e.type});
+};
+
+$("joinBtn").onclick=()=>{
+ const code=$("codeInput").value.trim().toUpperCase();
+ if(!code)return;
+ if(peer)peer.destroy();
+ isHost=false;
+ $("net").textContent="Joining "+code+"...";
+ peer=new Peer();
+ peer.on("open",()=>{
+  const c=peer.connect("DH-"+code,{reliable:true});
+  bindConn(c);
+ });
+ peer.on("error",e=>{$("net").textContent="Join error: "+e.type});
+};
+
+function pause(){if(!on)return;on=false;paused=true;firing=false;$("joyStick").style.display="none";$("pause").style.display="flex";document.exitPointerLock&&document.exitPointerLock()}
+function resume(){paused=false;on=true;K={};mv={x:0,y:0};arrowJoy={x:0,y:0};syncArrowJoystick();$("pause").style.display="none";if(matchMedia("(pointer:coarse)").matches)$("joyStick").style.display="block";if(matchMedia("(pointer:fine)").matches)lock()}
+
+function loop(t){requestAnimationFrame(loop);const rawDt=(t-last)/1000||0,dt=Math.min(rawDt,.05);last=t;
+ if(on){
+  let f=(K.KeyW?1:0)-(K.KeyS?1:0)-mv.y+arrowJoy.y,s=(K.KeyD?1:0)-(K.KeyA?1:0)+mv.x+arrowJoy.x;
+  const l=Math.max(1,Math.hypot(f,s)),v=(P.duck?2.4:K.ShiftLeft?7.2:4.6)*dt/l,sn=Math.sin(yaw),cs=Math.cos(yaw);
+  P.vx+=((-sn*f+cs*s)*v-P.vx)*Math.min(1,dt*12);P.vz+=((-cs*f-sn*s)*v-P.vz)*Math.min(1,dt*12);
+  move(P,P.vx,P.vz,.4);
+  const nf=P.z>50&&P.x>34&&P.x<46?+(P.x>40):floor;if(nf!==floor)setFloor(nf);
+  P.moving=!!(Math.abs(f)>.05||Math.abs(s)>.05);
+  P.eye+=((P.duck?.9:1.6)-P.eye)*Math.min(1,dt*12);
+  P.cd-=dt;if(P.rl&&(P.rl-=dt)<=0){P.rl=0;P.ammo=12}
+  if(RState.flash>0)RState.flash=Math.max(0,RState.flash-dt);
+  if(firing)shoot();
+  bullets(dt);
+  if((syncT-=dt)<=0){syncT=.05;send({t:"state",x:P.x,z:P.z,hp:P.hp,yaw,pitch,off:P.off,duck:P.duck,floor})}
+  $("hurt").style.opacity=Math.max(0,$("hurt").style.opacity-dt*2);
+  if(hitT>0&&(hitT-=dt)<=0)$("cross").classList.remove("hit");
+  const spread=1+(P.moving?.18:0)+(P.cd>.15?.22:0);
+  $("cross").style.transform=`translate(-50%,-50%) scale(${spread.toFixed(2)})`;
+  $("stats").textContent=`Health ${Math.max(0,P.hp)}   Opp HP ${Math.max(0,RState.hp)}   Ammo ${P.rl?"reloading":P.ammo+"/12"}`;
+  $("round").textContent=`Round ${roundNum} (${wins.me}-${wins.them})`;
+ }
+ cam.position.set(P.x*.8,P.eye+H(P.x,P.z),P.z*.8);cam.rotation.set(pitch,yaw,0);
+ doors.forEach(d=>d.g.rotation.y+=((d.open?1.6:0)-d.g.rotation.y)*Math.min(1,dt*8));
+ lamp.position.set(P.x,cam.position.y,P.z);
+ torch.distance=46;
+ torch.intensity=P.off?0:(Math.sin(t/2300)>.96&&Math.random()<.5?1.2:7.5);
+ for(const l of lights){if(l.userData.i===undefined)l.userData.i=l.intensity;l.intensity=l===lamp?.22:l.userData.i*.45}
+ boom.intensity=P.cd>.15?3.2:0;flash.visible=P.cd>.15;
+ remoteFlash.visible=RState.flash>0;
+ remoteMesh.visible=(RState.floor===floor)&&RState.hp>0;
+ R.render(world,cam);
+}
+
+const cv=R.domElement,look=(x,y,k)=>{yaw-=x*k;pitch=Math.max(-1,Math.min(1,pitch-y*k))};
+function lock(){try{const p=cv.requestPointerLock&&cv.requestPointerLock();p&&p.catch(()=>{})}catch(e){}}
+addEventListener("keydown",e=>{K[e.code]=true;if(e.code.startsWith("Arrow")){e.preventDefault();syncArrowJoystick()}if(e.code==="KeyP"&&!e.repeat){if(on)pause();else if(paused)resume()}if(on&&e.code==="KeyF"&&!e.repeat)P.off=!P.off;if(on&&e.code==="KeyC"&&!e.repeat)P.duck=!P.duck;if(on&&e.code==="KeyR")reload();if(on&&e.code==="KeyE"&&!e.repeat)toggleDoor();if(on&&e.code==="Space"){e.preventDefault();shoot()}});
+addEventListener("keyup",e=>{K[e.code]=false;if(e.code.startsWith("Arrow"))syncArrowJoystick()});
+const touches={};
+cv.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"){if(!document.pointerLockElement)lock();firing=true}else{cv.setPointerCapture(e.pointerId);touches[e.pointerId]={x:e.clientX,y:e.clientY,move:e.clientX<innerWidth/2}}});
+cv.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"){if(document.pointerLockElement||e.buttons)look(e.movementX,e.movementY,.0025);return}const o=touches[e.pointerId];if(!o)return;if(o.move){mv.x=Math.max(-1,Math.min(1,(e.clientX-o.x)/50));mv.y=Math.max(-1,Math.min(1,(e.clientY-o.y)/50));const knob=$("joyKnob");if(knob)knob.style.transform=`translate(${(mv.x*32).toFixed(1)}px,${(mv.y*32).toFixed(1)}px)`}else{look(e.clientX-o.x,e.clientY-o.y,.006);o.x=e.clientX;o.y=e.clientY}});
+function up(e){if(e.pointerType==="mouse")firing=false;else{if(touches[e.pointerId]?.move){mv={x:0,y:0};syncArrowJoystick()}delete touches[e.pointerId]}}
+addEventListener("pointerup",up);addEventListener("pointercancel",up);
+$("fire").onpointerdown=()=>firing=true;for(const n of["pointerup","pointercancel","pointerleave"])$("fire").addEventListener(n,()=>firing=false);
+$("duck").onclick=()=>P.duck=!P.duck;$("hid").onclick=toggleDoor;$("lite").onclick=()=>P.off=!P.off;$("rel").onclick=reload;
+$("pb").onclick=e=>{e.target.blur();pause()};$("res").onclick=resume;$("menuBtn").onclick=()=>{$("pause").style.display="none";$("menu").style.display="flex"};
+document.addEventListener("pointerlockchange",()=>{if(!document.pointerLockElement)pause()});
+$("startBtn").onclick=e=>{
+ if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)()}
+ startDuelRound(roundNum>1||wins.me+wins.them>0);
+ e.target.blur();
+ if(matchMedia("(pointer:coarse)").matches){$("fire").style.display=$("rel").style.display=$("duck").style.display=$("hid").style.display=$("lite").style.display="block";$("joyStick").style.display="block"}
+};
+requestAnimationFrame(loop);
+</script></body></html>
